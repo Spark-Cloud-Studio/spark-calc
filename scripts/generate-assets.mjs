@@ -76,20 +76,76 @@ async function generateAdaptiveIcon(svg, size, padding) {
   console.log(`Generated adaptive-icon.png (${size}x${size}, ${padding * 100}% padding)`);
 }
 
+async function generateFeatureGraphic(svg) {
+  const width = 1024;
+  const height = 500;
+  const logoSize = 280;
+
+  const svgSized = svg.replace("<svg", `<svg width="${logoSize}" height="${logoSize}"`);
+  const svgBuffer = Buffer.from(svgSized);
+
+  const logoRendered = await sharp(svgBuffer, { density: 300 })
+    .resize(logoSize, logoSize, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .png()
+    .toBuffer();
+
+  const textSvg = Buffer.from(`
+    <svg width="${width}" height="${height}">
+      <text x="512" y="400" text-anchor="middle" font-family="Arial, Helvetica, sans-serif"
+            font-size="42" font-weight="bold" fill="#ffffff">Spark Cloud Studio Calculator</text>
+    </svg>
+  `);
+
+  await sharp({
+    create: {
+      width,
+      height,
+      channels: 4,
+      background: BG_COLOR,
+    },
+  })
+    .composite([
+      { input: logoRendered, gravity: "north", top: 60, left: Math.round((width - logoSize) / 2) },
+      { input: textSvg, gravity: "northwest", top: 0, left: 0 },
+    ])
+    .png()
+    .toFile(join(ASSETS, "feature-graphic.png"));
+
+  console.log(`Generated feature-graphic.png (${width}x${height})`);
+}
+
+async function generatePlayStoreIcon(svg) {
+  const size = 512;
+  const svgSized = svg.replace("<svg", `<svg width="${size}" height="${size}"`);
+  const svgBuffer = Buffer.from(svgSized);
+
+  const logoRendered = await sharp(svgBuffer, { density: 300 })
+    .resize(size, size, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .png()
+    .toBuffer();
+
+  await sharp({
+    create: { width: size, height: size, channels: 4, background: BG_COLOR },
+  })
+    .composite([{ input: logoRendered, gravity: "centre" }])
+    .png()
+    .toFile(join(ASSETS, "play-store-icon.png"));
+
+  console.log(`Generated play-store-icon.png (${size}x${size})`);
+}
+
 async function main() {
   mkdirSync(ASSETS, { recursive: true });
 
-  // icon.png - 1024x1024, solid dark background
+  // App assets
   await generateIcon(svgClean, 1024, BG_COLOR, "icon.png");
-
-  // adaptive-icon.png - 1024x1024, transparent bg, 30% padding for safe zone
   await generateAdaptiveIcon(svgClean, 1024, 0.3);
-
-  // splash-icon.png - 512x512, transparent background
   await generateIcon(svgClean, 512, null, "splash-icon.png");
-
-  // favicon.png - 48x48, solid dark background
   await generateIcon(svgClean, 48, BG_COLOR, "favicon.png");
+
+  // Play Store assets
+  await generatePlayStoreIcon(svgClean);
+  await generateFeatureGraphic(svgClean);
 
   console.log("\nAll assets generated successfully!");
 }
